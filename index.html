@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kingshot Research Tracker</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0d1117; --surface: #161b22; --card: #1c2128; --border: #30363d;
+  --accent: #58a6ff; --accent-dim: rgba(88,166,255,0.12);
+  --success: #3fb950; --success-dim: rgba(63,185,80,0.12);
+  --warning: #d29922; --warning-dim: rgba(210,153,34,0.12);
+  --danger: #f85149; --gold: #f0a500; --purple: #bc8cff;
+  --text: #e6edf3; --text-muted: #8b949e; --text-dim: #3d444d;
+  --radius: 8px; --radius-lg: 12px;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+
+/* HEADER */
+.header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 20px; position: sticky; top: 0; z-index: 100; flex-wrap: wrap; }
+.header-brand { display: flex; align-items: center; gap: 10px; }
+.header-icon { font-size: 22px; }
+.header-title { font-size: 17px; font-weight: 700; }
+.header-subtitle { font-size: 11px; color: var(--text-muted); }
+.header-stats { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.stat-pill { display: flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.stat-pill strong { font-size: 14px; font-weight: 700; }
+.stat-pill.maxed strong { color: var(--success); }
+.stat-pill.prog strong { color: var(--warning); }
+.stat-pill.total strong { color: var(--accent); }
+
+.main { max-width: 1400px; margin: 0 auto; padding: 20px 24px; }
+
+/* SAVE BAR */
+.save-bar { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.save-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); flex-shrink: 0; }
+.save-indicator { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.save-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); color: var(--text-muted); font-size: 12px; font-weight: 500; cursor: pointer; transition: all .15s; white-space: nowrap; }
+.btn:hover { color: var(--text); border-color: var(--accent); background: var(--accent-dim); }
+.btn-primary { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.btn-primary:hover { background: var(--accent); color: #000; }
+.btn-danger { color: var(--danger); border-color: transparent; }
+.btn-danger:hover { border-color: var(--danger); background: rgba(248,81,73,.1); }
+
+/* SUGGESTIONS */
+.suggestions-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 20px; overflow: hidden; }
+.suggestions-header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; cursor: pointer; user-select: none; border-bottom: 1px solid var(--border); }
+.suggestions-header:hover { background: rgba(255,255,255,.02); }
+.suggestions-title { font-size: 14px; font-weight: 600; }
+.suggestions-count { background: var(--accent-dim); color: var(--accent); border-radius: 20px; padding: 2px 10px; font-size: 11px; font-weight: 600; }
+.suggestions-chevron { margin-left: auto; color: var(--text-muted); transition: transform .2s; font-size: 12px; }
+.suggestions-chevron.open { transform: rotate(180deg); }
+.suggestions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 16px 18px; }
+.suggestions-empty { padding: 24px 18px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+/* BALANCE BAR */
+.balance-bars { display: flex; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; background: rgba(0,0,0,.15); }
+.balance-item { flex: 1; min-width: 110px; }
+.balance-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.balance-name { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.balance-pct { font-size: 11px; font-weight: 700; }
+.balance-bar { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.balance-bar-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+.balance-item.lagging .balance-name { color: var(--danger); }
+.balance-item.lagging .balance-pct { color: var(--danger); }
+.balance-item.lagging .balance-bar-fill { background: var(--danger); }
+.balance-item.leader .balance-name { color: var(--success); }
+.balance-item.leader .balance-pct { color: var(--success); }
+.balance-item.leader .balance-bar-fill { background: var(--success); }
+.balance-item .balance-bar-fill { background: var(--accent); }
+.balance-lagging-note { font-size: 10px; color: var(--danger); margin-top: 2px; font-weight: 600; }
+
+/* SUGGESTION CARDS */
+.suggestion-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 13px 13px 16px; cursor: pointer; transition: all .15s; position: relative; overflow: hidden; }
+.suggestion-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 3px 0 0 3px; }
+.s-finish::before  { background: var(--success); }
+.s-finish:hover    { border-color: var(--success); }
+.s-going::before   { background: var(--warning); }
+.s-going:hover     { border-color: var(--warning); }
+.s-unlock::before  { background: var(--gold); }
+.s-unlock:hover    { border-color: var(--gold); }
+.s-value::before   { background: var(--purple); }
+.s-value:hover     { border-color: var(--purple); }
+.s-balance::before { background: var(--danger); }
+.s-balance:hover   { border-color: var(--danger); }
+.s-troop::before   { background: var(--accent); }
+.s-troop:hover     { border-color: var(--accent); }
+.s-tier::before    { background: #e8b04b; }
+.s-tier:hover      { border-color: #e8b04b; }
+.suggestion-card:hover { transform: translateY(-1px); }
+
+.s-label { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; font-weight: 700; margin-bottom: 5px; }
+.s-finish .s-label  { color: var(--success); }
+.s-going .s-label   { color: var(--warning); }
+.s-unlock .s-label  { color: var(--gold); }
+.s-value .s-label   { color: var(--purple); }
+.s-balance .s-label { color: var(--danger); }
+.s-troop .s-label   { color: var(--accent); }
+.s-tier .s-label    { color: #e8b04b; }
+.s-name { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.s-desc { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4; }
+.s-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.s-bar-fill { height: 100%; border-radius: 2px; }
+.s-finish .s-bar-fill  { background: var(--success); }
+.s-going .s-bar-fill   { background: var(--warning); }
+.s-balance .s-bar-fill { background: var(--danger); }
+.s-troop .s-bar-fill   { background: var(--accent); }
+.s-tier .s-bar-fill    { background: #e8b04b; }
+
+/* TABS */
+.tabs { display: flex; gap: 3px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 4px; margin-bottom: 20px; }
+.tab { flex: 1; text-align: center; padding: 9px 16px; border-radius: var(--radius); cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-muted); transition: all .15s; border: 1px solid transparent; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--card); border-color: var(--border); color: var(--text); }
+.tab-badge { font-size: 10px; font-weight: 600; background: var(--success-dim); color: var(--success); border-radius: 10px; padding: 1px 7px; }
+
+/* TIER SECTION */
+.tier-section { margin-bottom: 24px; }
+.tier-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.tier-label { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 3px 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.tier-bar { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.tier-bar-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s; }
+.tier-stat { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.tech-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; }
+
+/* TECH CARD */
+.tech-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; cursor: pointer; transition: all .12s; user-select: none; position: relative; }
+.tech-card:hover { border-color: var(--accent); background: rgba(88,166,255,.04); }
+.tech-card:active { transform: scale(.98); }
+.tech-card.is-maxed { border-color: rgba(63,185,80,.4); background: var(--success-dim); }
+.tech-card.is-maxed:hover { border-color: var(--success); }
+.tech-card.is-progress { border-color: rgba(210,153,34,.35); }
+.tech-card.is-progress:hover { border-color: var(--warning); }
+.tc-name { font-size: 12px; font-weight: 600; margin-bottom: 3px; line-height: 1.3; padding-right: 28px; }
+.tc-bonus { font-size: 11px; color: var(--gold); margin-bottom: 9px; font-weight: 500; min-height: 16px; }
+.tc-dots { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+.tc-dot { width: 20px; height: 20px; border-radius: 4px; border: 1.5px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 10px; transition: all .12s; flex-shrink: 0; }
+.tc-dot.filled { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+.tech-card.is-maxed .tc-dot.filled { background: var(--success); border-color: var(--success); }
+.tc-dot:hover { transform: scale(1.15); }
+.tc-row { display: flex; align-items: center; gap: 6px; }
+.tc-bar { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.tc-bar-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+.tech-card.is-maxed .tc-bar-fill { background: var(--success); }
+.tech-card.is-progress .tc-bar-fill { background: var(--warning); }
+.tc-text { font-size: 10px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.tc-text.maxed { color: var(--success); }
+.tc-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 3px; opacity: 0; transition: opacity .15s; }
+.tech-card:hover .tc-actions { opacity: 1; }
+.tc-btn { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; transition: all .12s; }
+.tc-btn:hover { background: var(--card); color: var(--text); border-color: var(--accent); }
+.tc-btn.reset:hover { color: var(--danger); border-color: var(--danger); }
+
+/* MODAL */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 24px; backdrop-filter: blur(2px); }
+.overlay.hidden { display: none; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 24px; max-width: 480px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.modal h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.modal p { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5; }
+.modal-textarea { width: 100%; height: 90px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: "SF Mono", "Fira Code", monospace; font-size: 11px; padding: 10px; resize: vertical; margin-bottom: 14px; outline: none; }
+.modal-textarea:focus { border-color: var(--accent); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 11px 18px; border-radius: var(--radius); font-size: 13px; z-index: 9999; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: fadeUp .2s ease; }
+@keyframes fadeUp { from { transform: translateY(8px); opacity: 0; } to { opacity: 1; } }
+.highlight-flash { animation: flashBorder 1.8s ease forwards; }
+@keyframes flashBorder { 0%,100% { box-shadow: none; } 20%,80% { box-shadow: 0 0 0 3px var(--accent); } }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+@media (max-width: 640px) {
+  .header { padding: 12px 16px; } .main { padding: 16px; }
+  .tech-grid { grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-brand">
+    <div class="header-icon">⚔️</div>
+    <div>
+      <div class="header-title">Kingshot Research Tracker</div>
+      <div class="header-subtitle">Academy Tech Tree — All Categories</div>
+    </div>
+  </div>
+  <div class="header-stats" id="headerStats"></div>
+</header>
+
+<main class="main">
+  <div class="save-bar">
+    <div class="save-indicator"><div class="save-dot"></div><span id="saveStatus">Progress auto-saved</span></div>
+    <div class="save-actions">
+      <button class="btn" onclick="doExport()">📤 Export</button>
+      <button class="btn" onclick="showImport()">📥 Import</button>
+      <button class="btn btn-danger" onclick="showReset()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="suggestions-panel">
+    <div class="suggestions-header" onclick="toggleSuggestions()">
+      <span style="font-size:18px">💡</span>
+      <span class="suggestions-title">What to Research Next</span>
+      <span class="suggestions-count" id="suggCount">—</span>
+      <span class="suggestions-chevron open" id="suggChevron">▼</span>
+    </div>
+    <div id="balanceBars"></div>
+    <div id="suggBody"></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-battle" onclick="switchTab('battle')">⚔️ Battle <span id="badge-battle" class="tab-badge" style="display:none"></span></div>
+    <div class="tab" id="tab-growth" onclick="switchTab('growth')">🌱 Growth <span id="badge-growth" class="tab-badge" style="display:none"></span></div>
+    <div class="tab" id="tab-economy" onclick="switchTab('economy')">💰 Economy <span id="badge-economy" class="tab-badge" style="display:none"></span></div>
+  </div>
+
+  <div id="content"></div>
+</main>
+
+<!-- EXPORT -->
+<div class="overlay hidden" id="exportModal" onclick="if(event.target===this)closeModal('exportModal')">
+  <div class="modal">
+    <h3>📤 Export Save Code</h3>
+    <p>Copy this code and save it somewhere safe. Paste it back via "Import" to restore your progress on any device.</p>
+    <textarea class="modal-textarea" id="exportText" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn" onclick="copyCode()">📋 Copy to Clipboard</button>
+      <button class="btn btn-primary" onclick="closeModal('exportModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT -->
+<div class="overlay hidden" id="importModal" onclick="if(event.target===this)closeModal('importModal')">
+  <div class="modal">
+    <h3>📥 Import Save Code</h3>
+    <p>Paste your exported save code below to restore your progress.</p>
+    <textarea class="modal-textarea" id="importText" placeholder="Paste your save code here…"></textarea>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('importModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="doImport()">Import Progress</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESET -->
+<div class="overlay hidden" id="resetModal" onclick="if(event.target===this)closeModal('resetModal')">
+  <div class="modal">
+    <h3>↺ Reset All Progress?</h3>
+    <p>This will clear every tech across all categories. Export first if you want a backup. This cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('resetModal')">Cancel</button>
+      <button class="btn btn-danger" style="border:1px solid var(--danger)" onclick="doReset()">Yes, Reset Everything</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// DATA — BATTLE (17 lines × 6 tiers)
+// ─────────────────────────────────────────────────────────────
+const BM = {
+  main:    {1:"+4.00%",  2:"+5.50%",  3:"+11.50%", 4:"+22.50%", 5:"+31.75%", 6:"+36.50%"},
+  support: {1:"+1.50%",  2:"+2.50%",  3:"+4.50%",  4:"+10.00%", 5:"+13.50%", 6:"+15.25%"},
+  troop:   {1:"+1,000",  2:"+1,400",  3:"+2,800",  4:"+5,600",  5:"+8,000",  6:"+13,400"},
+};
+const BATTLE_LINES = [
+  {slug:"weapons-prep",               name:"Weapons Prep",               type:"support", bt:"Infantry ATK"},
+  {slug:"reprisal-tactics",           name:"Reprisal Tactics",           type:"main",    bt:"Infantry ATK"},
+  {slug:"precision-targeting",        name:"Precision Targeting",        type:"main",    bt:"Range ATK"},
+  {slug:"cavalry-charge",             name:"Cavalry Charge",             type:"main",    bt:"Cavalry ATK"},
+  {slug:"defensive-formations",       name:"Defensive Formations",       type:"main",    bt:"Infantry DEF"},
+  {slug:"picket-lines",               name:"Picket Lines",               type:"main",    bt:"Range DEF"},
+  {slug:"bulwark-formations",         name:"Bulwark Formations",         type:"main",    bt:"Cavalry DEF"},
+  {slug:"special-defensive-training", name:"Special Defensive Training", type:"support", bt:"All DEF"},
+  {slug:"survival-techniques",        name:"Survival Techniques",        type:"support", bt:"Troop HP"},
+  {slug:"assault-techniques",         name:"Assault Techniques",         type:"support", bt:"All ATK"},
+  {slug:"regimental-expansion",       name:"Regimental Expansion",       type:"troop",   bt:"Troop Capacity"},
+  {slug:"close-combat",               name:"Close Combat",               type:"main",    bt:"Infantry ATK"},
+  {slug:"targeted-sniping",           name:"Targeted Sniping",           type:"main",    bt:"Range ATK"},
+  {slug:"lance-upgrade",              name:"Lance Upgrade",              type:"main",    bt:"Cavalry ATK"},
+  {slug:"shield-upgrade",             name:"Shield Upgrade",             type:"main",    bt:"Infantry DEF"},
+  {slug:"leathercraft",               name:"Leathercraft",               type:"main",    bt:"Cavalry DEF"},
+  {slug:"fortified-mail",             name:"Fortified Mail",             type:"support", bt:"All DEF"},
+];
+const TIER_ROMAN = {1:"I",2:"II",3:"III",4:"IV",5:"V",6:"VI",7:"VII"};
+const BATTLE_TIER_LVLS = {1:3,2:3,3:4,4:5,5:6,6:6};
+
+const battleTechs = [];
+for (const line of BATTLE_LINES) {
+  for (let t=1; t<=6; t++) {
+    battleTechs.push({
+      id:`b-${line.slug}-${t}`, name:`${line.name} ${TIER_ROMAN[t]}`,
+      lineSlug:line.slug, lineName:line.name,
+      tier:t, levels:BATTLE_TIER_LVLS[t],
+      bonus:BM[line.type][t], bonusType:line.bt, category:"battle",
+      bonusNum: line.type==="troop"
+        ? parseInt(BM[line.type][t].replace(/\D/g,""))
+        : parseFloat(BM[line.type][t]),
+    });
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// DATA — GROWTH (6 main lines × 7 tiers + Command Tactics 1-level)
+// ─────────────────────────────────────────────────────────────
+const growthTechs = [
+  // Tier I
+  {id:"g-tooling-1",    name:"Tooling Up I",             tier:1, levels:3, bonus:"+1.30%",  bonusType:"Training Speed",    lineSlug:"tooling-up",   category:"growth"},
+  {id:"g-ward-1",       name:"Ward Expansion I",         tier:1, levels:3, bonus:"+1,800",  bonusType:"Hospital Capacity", lineSlug:"ward-exp",     category:"growth"},
+  {id:"g-camp-1",       name:"Camp Expansion I",         tier:1, levels:3, bonus:"—",       bonusType:"March Size",        lineSlug:"camp-exp",     category:"growth"},
+  {id:"g-tool-1",       name:"Tool Enhancement I",       tier:1, levels:3, bonus:"+1.30%",  bonusType:"Construction Spd",  lineSlug:"tool-enh",     category:"growth"},
+  {id:"g-band-1",       name:"Bandaging I",              tier:1, levels:3, bonus:"+15.20%", bonusType:"Healing Speed",     lineSlug:"bandaging",    category:"growth"},
+  {id:"g-trainer-1",    name:"Trainer Tools I",          tier:1, levels:3, bonus:"+7.40%",  bonusType:"Training Speed",    lineSlug:"trainer",      category:"growth"},
+  {id:"g-cmd-1",        name:"Command Tactics I",        tier:1, levels:1, bonus:"—",       bonusType:"Special",           lineSlug:"cmd-tactics",  category:"growth"},
+  // Tier II
+  {id:"g-tooling-2",    name:"Tooling Up II",            tier:2, levels:3, bonus:"+2.20%",  bonusType:"Training Speed",    lineSlug:"tooling-up",   category:"growth"},
+  {id:"g-ward-2",       name:"Ward Expansion II",        tier:2, levels:3, bonus:"+3,600",  bonusType:"Hospital Capacity", lineSlug:"ward-exp",     category:"growth"},
+  {id:"g-camp-2",       name:"Camp Expansion II",        tier:2, levels:3, bonus:"+15",     bonusType:"March Size",        lineSlug:"camp-exp",     category:"growth"},
+  {id:"g-tool-2",       name:"Tool Enhancement II",      tier:2, levels:3, bonus:"+2.20%",  bonusType:"Construction Spd",  lineSlug:"tool-enh",     category:"growth"},
+  {id:"g-band-2",       name:"Bandaging II",             tier:2, levels:3, bonus:"+30.00%", bonusType:"Healing Speed",     lineSlug:"bandaging",    category:"growth"},
+  {id:"g-trainer-2",    name:"Trainer Tools II",         tier:2, levels:3, bonus:"+15.20%", bonusType:"Training Speed",    lineSlug:"trainer",      category:"growth"},
+  // Tier III
+  {id:"g-tooling-3",    name:"Tooling Up III",           tier:3, levels:3, bonus:"+3.00%",  bonusType:"Training Speed",    lineSlug:"tooling-up",   category:"growth"},
+  {id:"g-ward-3",       name:"Ward Expansion III",       tier:3, levels:3, bonus:"+7,300",  bonusType:"Hospital Capacity", lineSlug:"ward-exp",     category:"growth"},
+  {id:"g-camp-3",       name:"Camp Expansion III",       tier:3, levels:3, bonus:"+23",     bonusType:"March Size",        lineSlug:"camp-exp",     category:"growth"},
+  {id:"g-tool-3",       name:"Tool Enhancement III",     tier:3, levels:3, bonus:"+3.00%",  bonusType:"Construction Spd",  lineSlug:"tool-enh",     category:"growth"},
+  {id:"g-band-3",       name:"Bandaging III",            tier:3, levels:3, bonus:"+44.80%", bonusType:"Healing Speed",     lineSlug:"bandaging",    category:"growth"},
+  {id:"g-trainer-3",    name:"Trainer Tools III",        tier:3, levels:3, bonus:"+22.60%", bonusType:"Training Speed",    lineSlug:"trainer",      category:"growth"},
+  {id:"g-cmd-2",        name:"Command Tactics II",       tier:3, levels:1, bonus:"—",       bonusType:"Special",           lineSlug:"cmd-tactics",  category:"growth"},
+  // Tier IV
+  {id:"g-tooling-4",    name:"Tooling Up IV",            tier:4, levels:3, bonus:"+3.90%",  bonusType:"Training Speed",    lineSlug:"tooling-up",   category:"growth"},
+  {id:"g-ward-4",       name:"Ward Expansion IV",        tier:4, levels:3, bonus:"+14,400", bonusType:"Hospital Capacity", lineSlug:"ward-exp",     category:"growth"},
+  {id:"g-camp-4",       name:"Camp Expansion IV",        tier:4, levels:3, bonus:"+30",     bonusType:"March Size",        lineSlug:"camp-exp",     category:"growth"},
+  {id:"g-tool-4",       name:"Tool Enhancement IV",      tier:4, levels:3, bonus:"+3.90%",  bonusType:"Construction Spd",  lineSlug:"tool-enh",     category:"growth"},
+  {id:"g-band-4",       name:"Bandaging IV",             tier:4, levels:3, bonus:"+60.00%", bonusType:"Healing Speed",     lineSlug:"bandaging",    category:"growth"},
+  {id:"g-trainer-4",    name:"Trainer Tools IV",         tier:4, levels:3, bonus:"+30.00%", bonusType:"Training Speed",    lineSlug:"trainer",      category:"growth"},
+  {id:"g-cmd-3",        name:"Command Tactics III",      tier:4, levels:1, bonus:"—",       bonusType:"Special",           lineSlug:"cmd-tactics",  category:"growth"},
+  // Tier V
+  {id:"g-tooling-5",    name:"Tooling Up V",             tier:5, levels:3, bonus:"+5.20%",  bonusType:"Training Speed",    lineSlug:"tooling-up",   category:"growth"},
+  {id:"g-ward-5",       name:"Ward Expansion V",         tier:5, levels:3, bonus:"+29,200", bonusType:"Hospital Capacity", lineSlug:"ward-exp",     category:"growth"},
+  {id:"g-camp-5",       name:"Camp Expansion V",         tier:5, levels:3, bonus:"+37",     bonusType:"March Size",        lineSlug:"camp-exp",     category:"growth"},
+  {id:"g-tool-5",       name:"Tool Enhancement V",       tier:5, levels:3, bonus:"+5.20%",  bonusType:"Construction Spd",  lineSlug:"tool-enh",     category:"growth"},
+  {id:"g-band-5",       name:"Bandaging V",              tier:5, levels:3, bonus:"+74.80%", bonusType:"Healing Speed",     lineSlug:"bandaging",    category:"growth"},
+  {id:"g-trainer-5",    name:"Trainer Tools V",          tier:5, levels:3, bonus:"+37.40%", bonusType:"Training Speed",    lineSlug:"trainer",      category:"growth"},
+  // Tier VI
+  {id:"g-tooling-6",    name:"Tooling Up VI",            tier:6, levels:3, bonus:"+6.10%",  bonusType:"Training Speed",    lineSlug:"tooling-up",   category:"growth"},
+  {id:"g-ward-6",       name:"Ward Expansion VI",        tier:6, levels:3, bonus:"+40,000", bonusType:"Hospital Capacity", lineSlug:"ward-exp",     category:"growth"},
+  {id:"g-camp-6",       name:"Camp Expansion VI",        tier:6, levels:3, bonus:"+46",     bonusType:"March Size",        lineSlug:"camp-exp",     category:"growth"},
+  {id:"g-tool-6",       name:"Tool Enhancement VI",      tier:6, levels:3, bonus:"+6.10%",  bonusType:"Construction Spd",  lineSlug:"tool-enh",     category:"growth"},
+  {id:"g-band-6",       name:"Bandaging VI",             tier:6, levels:3, bonus:"+90.00%", bonusType:"Healing Speed",     lineSlug:"bandaging",    category:"growth"},
+  {id:"g-trainer-6",    name:"Trainer Tools VI",         tier:6, levels:3, bonus:"+44.80%", bonusType:"Training Speed",    lineSlug:"trainer",      category:"growth"},
+  // Tier VII
+  {id:"g-tooling-7",    name:"Tooling Up VII",           tier:7, levels:3, bonus:"+6.10%",  bonusType:"Training Speed",    lineSlug:"tooling-up",   category:"growth"},
+  {id:"g-ward-7",       name:"Ward Expansion VII",       tier:7, levels:3, bonus:"+67,000", bonusType:"Hospital Capacity", lineSlug:"ward-exp",     category:"growth"},
+  {id:"g-camp-7",       name:"Camp Expansion VII",       tier:7, levels:3, bonus:"+46",     bonusType:"March Size",        lineSlug:"camp-exp",     category:"growth"},
+  {id:"g-tool-7",       name:"Tool Enhancement VII",     tier:7, levels:3, bonus:"+6.10%",  bonusType:"Construction Spd",  lineSlug:"tool-enh",     category:"growth"},
+  {id:"g-band-7",       name:"Bandaging VII",            tier:7, levels:3, bonus:"+90.00%", bonusType:"Healing Speed",     lineSlug:"bandaging",    category:"growth"},
+  {id:"g-trainer-7",    name:"Trainer Tools VII",        tier:7, levels:3, bonus:"+44.80%", bonusType:"Training Speed",    lineSlug:"trainer",      category:"growth"},
+];
+// Attach bonusNum to growth
+for (const t of growthTechs) {
+  const n = parseFloat((t.bonus||"").replace(/[^0-9.]/g,""));
+  t.bonusNum = isNaN(n) ? 0 : n;
+}
+
+// ─────────────────────────────────────────────────────────────
+// DATA — ECONOMY (resource production & gathering)
+// ─────────────────────────────────────────────────────────────
+const economyTechs = [
+  // Tier I (6)
+  {id:"e-bread-1",   name:"Bread Output I",    tier:1, levels:3, bonus:"+13.50%", bonusType:"Food Production",  lineSlug:"bread-out",  category:"economy"},
+  {id:"e-wood-o-1",  name:"Wood Output I",     tier:1, levels:3, bonus:"+13.50%", bonusType:"Wood Production",  lineSlug:"wood-out",   category:"economy"},
+  {id:"e-food-g-1",  name:"Food Foraging I",   tier:1, levels:3, bonus:"+27.00%", bonusType:"Food Gathering",   lineSlug:"food-for",   category:"economy"},
+  {id:"e-wood-g-1",  name:"Wood Gathering I",  tier:1, levels:3, bonus:"+27.00%", bonusType:"Wood Gathering",   lineSlug:"wood-gat",   category:"economy"},
+  {id:"e-stone-o-1", name:"Stone Output I",    tier:1, levels:3, bonus:"+27.00%", bonusType:"Stone Production", lineSlug:"stone-out",  category:"economy"},
+  {id:"e-stone-g-1", name:"Stone Gathering I", tier:1, levels:3, bonus:"+53.50%", bonusType:"Stone Gathering",  lineSlug:"stone-gat",  category:"economy"},
+  // Tier II (6)
+  {id:"e-bread-2",   name:"Bread Output II",   tier:2, levels:3, bonus:"+13.50%", bonusType:"Food Production",  lineSlug:"bread-out",  category:"economy"},
+  {id:"e-wood-o-2",  name:"Wood Output II",    tier:2, levels:3, bonus:"+13.50%", bonusType:"Wood Production",  lineSlug:"wood-out",   category:"economy"},
+  {id:"e-iron-o-1",  name:"Iron Output I",     tier:2, levels:3, bonus:"+27.00%", bonusType:"Iron Production",  lineSlug:"iron-out",   category:"economy"},
+  {id:"e-food-g-2",  name:"Food Foraging II",  tier:2, levels:3, bonus:"+27.00%", bonusType:"Food Gathering",   lineSlug:"food-for",   category:"economy"},
+  {id:"e-wood-g-2",  name:"Wood Gathering II", tier:2, levels:3, bonus:"+27.00%", bonusType:"Wood Gathering",   lineSlug:"wood-gat",   category:"economy"},
+  {id:"e-iron-g-1",  name:"Iron Mining I",     tier:2, levels:3, bonus:"+53.50%", bonusType:"Iron Gathering",   lineSlug:"iron-gat",   category:"economy"},
+  // Tier III (8)
+  {id:"e-bread-3",   name:"Bread Output III",  tier:3, levels:3, bonus:"+18.00%", bonusType:"Food Production",  lineSlug:"bread-out",  category:"economy"},
+  {id:"e-stone-o-2", name:"Stone Output II",   tier:3, levels:3, bonus:"+18.00%", bonusType:"Stone Production", lineSlug:"stone-out",  category:"economy"},
+  {id:"e-wood-o-3",  name:"Wood Output III",   tier:3, levels:3, bonus:"+18.00%", bonusType:"Wood Production",  lineSlug:"wood-out",   category:"economy"},
+  {id:"e-iron-o-2",  name:"Iron Output II",    tier:3, levels:3, bonus:"+18.00%", bonusType:"Iron Production",  lineSlug:"iron-out",   category:"economy"},
+  {id:"e-food-g-3",  name:"Food Foraging III", tier:3, levels:3, bonus:"+36.50%", bonusType:"Food Gathering",   lineSlug:"food-for",   category:"economy"},
+  {id:"e-stone-g-2", name:"Stone Gathering II",tier:3, levels:3, bonus:"+36.50%", bonusType:"Stone Gathering",  lineSlug:"stone-gat",  category:"economy"},
+  {id:"e-wood-g-3",  name:"Wood Gathering III",tier:3, levels:3, bonus:"+36.50%", bonusType:"Wood Gathering",   lineSlug:"wood-gat",   category:"economy"},
+  {id:"e-iron-g-2",  name:"Iron Mining II",    tier:3, levels:3, bonus:"+36.50%", bonusType:"Iron Gathering",   lineSlug:"iron-gat",   category:"economy"},
+  // Tier IV (8)
+  {id:"e-bread-4",   name:"Bread Output IV",   tier:4, levels:3, bonus:"+22.50%", bonusType:"Food Production",  lineSlug:"bread-out",  category:"economy"},
+  {id:"e-stone-o-3", name:"Stone Output III",  tier:4, levels:3, bonus:"+22.50%", bonusType:"Stone Production", lineSlug:"stone-out",  category:"economy"},
+  {id:"e-wood-o-4",  name:"Wood Output IV",    tier:4, levels:3, bonus:"+22.50%", bonusType:"Wood Production",  lineSlug:"wood-out",   category:"economy"},
+  {id:"e-iron-o-3",  name:"Iron Output III",   tier:4, levels:3, bonus:"+22.50%", bonusType:"Iron Production",  lineSlug:"iron-out",   category:"economy"},
+  {id:"e-food-g-4",  name:"Food Foraging IV",  tier:4, levels:3, bonus:"+45.00%", bonusType:"Food Gathering",   lineSlug:"food-for",   category:"economy"},
+  {id:"e-stone-g-3", name:"Stone Gathering III",tier:4,levels:3, bonus:"+45.00%", bonusType:"Stone Gathering",  lineSlug:"stone-gat",  category:"economy"},
+  {id:"e-wood-g-4",  name:"Wood Gathering IV", tier:4, levels:3, bonus:"+45.00%", bonusType:"Wood Gathering",   lineSlug:"wood-gat",   category:"economy"},
+  {id:"e-iron-g-3",  name:"Iron Mining III",   tier:4, levels:3, bonus:"+45.00%", bonusType:"Iron Gathering",   lineSlug:"iron-gat",   category:"economy"},
+  // Tier V (8)
+  {id:"e-bread-5",   name:"Bread Output V",    tier:5, levels:3, bonus:"+26.00%", bonusType:"Food Production",  lineSlug:"bread-out",  category:"economy"},
+  {id:"e-stone-o-4", name:"Stone Output IV",   tier:5, levels:3, bonus:"+26.00%", bonusType:"Stone Production", lineSlug:"stone-out",  category:"economy"},
+  {id:"e-wood-o-5",  name:"Wood Output V",     tier:5, levels:3, bonus:"+26.00%", bonusType:"Wood Production",  lineSlug:"wood-out",   category:"economy"},
+  {id:"e-iron-o-4",  name:"Iron Output IV",    tier:5, levels:3, bonus:"+22.50%", bonusType:"Iron Production",  lineSlug:"iron-out",   category:"economy"},
+  {id:"e-food-g-5",  name:"Food Foraging V",   tier:5, levels:3, bonus:"+53.50%", bonusType:"Food Gathering",   lineSlug:"food-for",   category:"economy"},
+  {id:"e-stone-g-4", name:"Stone Gathering IV",tier:5, levels:3, bonus:"+53.50%", bonusType:"Stone Gathering",  lineSlug:"stone-gat",  category:"economy"},
+  {id:"e-wood-g-5",  name:"Wood Gathering V",  tier:5, levels:3, bonus:"+53.50%", bonusType:"Wood Gathering",   lineSlug:"wood-gat",   category:"economy"},
+  {id:"e-iron-g-4",  name:"Iron Mining IV",    tier:5, levels:3, bonus:"+53.50%", bonusType:"Iron Gathering",   lineSlug:"iron-gat",   category:"economy"},
+  // Tier VI (8)
+  {id:"e-bread-6",   name:"Bread Output VI",   tier:6, levels:3, bonus:"+26.00%", bonusType:"Food Production",  lineSlug:"bread-out",  category:"economy"},
+  {id:"e-stone-o-5", name:"Stone Output V",    tier:6, levels:3, bonus:"+26.00%", bonusType:"Stone Production", lineSlug:"stone-out",  category:"economy"},
+  {id:"e-wood-o-6",  name:"Wood Output VI",    tier:6, levels:3, bonus:"+26.00%", bonusType:"Wood Production",  lineSlug:"wood-out",   category:"economy"},
+  {id:"e-iron-o-5",  name:"Iron Output V",     tier:6, levels:3, bonus:"+26.00%", bonusType:"Iron Production",  lineSlug:"iron-out",   category:"economy"},
+  {id:"e-food-g-6",  name:"Food Foraging VI",  tier:6, levels:3, bonus:"+53.50%", bonusType:"Food Gathering",   lineSlug:"food-for",   category:"economy"},
+  {id:"e-stone-g-5", name:"Stone Gathering V", tier:6, levels:3, bonus:"+53.50%", bonusType:"Stone Gathering",  lineSlug:"stone-gat",  category:"economy"},
+  {id:"e-wood-g-6",  name:"Wood Gathering VI", tier:6, levels:3, bonus:"+53.50%", bonusType:"Wood Gathering",   lineSlug:"wood-gat",   category:"economy"},
+  {id:"e-iron-g-5",  name:"Iron Gathering V",  tier:6, levels:3, bonus:"+53.50%", bonusType:"Iron Gathering",   lineSlug:"iron-gat",   category:"economy"},
+];
+for (const t of economyTechs) {
+  t.bonusNum = parseFloat((t.bonus||"").replace(/[^0-9.]/g,"")) || 0;
+}
+
+// All techs combined
+const allTechs = [...battleTechs, ...growthTechs, ...economyTechs];
+
+// ─────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────
+const SAVE_KEY = "kingshot-tracker-v2";
+let progress = {};
+let currentTab = "battle";
+let suggOpen = true;
+
+function load() {
+  try { const s = localStorage.getItem(SAVE_KEY); if (s) progress = JSON.parse(s); } catch(e) {}
+  // migrate old v1 save (battle keys had no prefix)
+  try {
+    const old = localStorage.getItem("kingshot-tracker-v1");
+    if (old && !localStorage.getItem(SAVE_KEY)) {
+      const oldData = JSON.parse(old);
+      const migrated = {};
+      for (const [k,v] of Object.entries(oldData)) {
+        migrated[k.startsWith("b-") ? k : `b-${k}`] = v;
+      }
+      progress = migrated;
+      save();
+    }
+  } catch(e) {}
+}
+function save() {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+  const el = document.getElementById("saveStatus");
+  if (el) { el.textContent = "Saved ✓"; setTimeout(()=>{ el.textContent="Progress auto-saved"; }, 2500); }
+}
+function get(id) { return progress[id] || 0; }
+function set(id, v) {
+  const tech = allTechs.find(t=>t.id===id);
+  if (!tech) return;
+  v = Math.max(0, Math.min(tech.levels, v));
+  if (v===0) delete progress[id]; else progress[id] = v;
+  save(); render();
+}
+
+// ─────────────────────────────────────────────────────────────
+// SUGGESTIONS — Strategy-aware engine
+// ─────────────────────────────────────────────────────────────
+
+function enrich(techs) {
+  return techs.map(t=>({...t,cur:get(t.id),pct:get(t.id)/t.levels,rem:t.levels-get(t.id),maxed:get(t.id)===t.levels,started:get(t.id)>0}));
+}
+function avgPct(arr) { return arr.length ? arr.reduce((s,t)=>s+t.pct,0)/arr.length : 1; }
+
+// Sort unfinished techs: almost done > in progress > not started
+function bestTargets(techs, limit=3) {
+  return techs.filter(t=>!t.maxed).sort((a,b)=>{
+    const aA=a.pct>=0.6?2:0, bA=b.pct>=0.6?2:0;
+    if (aA!==bA) return bA-aA;
+    if (a.started!==b.started) return b.started?1:-1;
+    return b.pct-a.pct;
+  }).slice(0,limit);
+}
+
+function getUnlockables(rich) {
+  const byLine={};
+  for (const t of rich){ if(!byLine[t.lineSlug])byLine[t.lineSlug]=[]; byLine[t.lineSlug].push(t); }
+  const res=[];
+  for (const g of Object.values(byLine)){
+    g.sort((a,b)=>a.tier-b.tier);
+    for (let i=0;i<g.length-1;i++){ if(g[i].maxed&&!g[i+1].started){res.push({prev:g[i],next:g[i+1]});break;} }
+  }
+  return res;
+}
+
+function dedup(suggs) {
+  const seen=new Set(); return suggs.filter(s=>{if(seen.has(s.id))return false;seen.add(s.id);return true;});
+}
+
+// ── BATTLE: balance ATK / DEF / HP, prioritise troop capacity ─
+function buildBattleSuggestions(techs) {
+  const rich=enrich(techs); const suggs=[];
+  const atkT=rich.filter(t=>t.bonusType.includes('ATK'));
+  const defT=rich.filter(t=>t.bonusType.includes('DEF'));
+  const hpT =rich.filter(t=>t.bonusType==='Troop HP');
+  const capT=rich.filter(t=>t.bonusType==='Troop Capacity');
+  const atkAvg=avgPct(atkT), defAvg=avgPct(defT), hpAvg=avgPct(hpT);
+  const maxAvg=Math.max(atkAvg,defAvg,hpAvg);
+
+  // 1. Regimental Expansion — foundational, always flag
+  for (const t of bestTargets(capT,1)) {
+    suggs.push({type:'s-troop',label:'🪖 Troop Capacity — High Priority',name:t.name,
+      desc:`More troops = more power. ${t.cur}/${t.levels} levels · ${t.bonus} ${t.bonusType}${t.pct>=0.6?' · Almost done!':''}`,
+      pct:t.pct,id:t.id});
+  }
+
+  // 2. Balance ATK / DEF / HP — find the most lagging and push those techs first
+  const statGroups=[
+    {key:'atk',avg:atkAvg,label:'Attack',  techs:atkT,icon:'⚔️'},
+    {key:'def',avg:defAvg,label:'Defence', techs:defT,icon:'🛡️'},
+    {key:'hp', avg:hpAvg, label:'Health',  techs:hpT, icon:'❤️'},
+  ].sort((a,b)=>a.avg-b.avg); // most lagging first
+
+  for (const sg of statGroups) {
+    const gap=maxAvg-sg.avg;
+    if (gap>=0.04 || sg.avg<0.45) {
+      const gapStr=gap>=0.04?` · ${Math.round(gap*100)}% behind your highest stat`:'';
+      for (const t of bestTargets(sg.techs,2)) {
+        suggs.push({type:'s-balance',label:`${sg.icon} Balance ${sg.label}${gapStr}`,name:t.name,
+          desc:`${t.cur}/${t.levels} levels · ${t.bonus} ${t.bonusType}${t.pct>=0.6?' · Almost done!':t.started?' · In progress':''}`,
+          pct:t.pct,id:t.id});
+      }
+      break; // one lagging stat at a time — keep focus
+    }
+  }
+
+  // 3. Quick wins — almost done anywhere
+  for (const t of rich.filter(t=>!t.maxed&&t.pct>=0.75&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,2)) {
+    suggs.push({type:'s-finish',label:'🏁 Almost Done — Quick Win',name:t.name,
+      desc:`${t.cur}/${t.levels} levels · ${t.bonus} ${t.bonusType} · Only ${t.rem} level${t.rem>1?'s':''} to go!`,
+      pct:t.pct,id:t.id});
+  }
+
+  // 4. Tier completion — flag tiers that are nearly finished
+  for (const tier of [...new Set(rich.map(t=>t.tier))].sort((a,b)=>a-b)) {
+    const tt=rich.filter(t=>t.tier===tier);
+    const notMaxed=tt.filter(t=>!t.maxed);
+    if (tt.some(t=>t.maxed)&&notMaxed.length>=1&&notMaxed.length<=3) {
+      for (const t of bestTargets(notMaxed,1)) {
+        suggs.push({type:'s-tier',label:`🎯 Finish Tier ${TIER_ROMAN[tier]} — ${notMaxed.length} remaining`,name:t.name,
+          desc:`Completing the tier unlocks the full bonus set. ${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType}`,
+          pct:t.pct,id:t.id});
+      }
+      break;
+    }
+  }
+
+  // 5. Ready to unlock next tier of a line
+  for (const {prev,next} of getUnlockables(rich).slice(0,2)) {
+    suggs.push({type:'s-unlock',label:'🔓 Ready to Unlock',name:next.name,
+      desc:`${prev.name} is maxed! Unlocks: ${next.bonus} ${next.bonusType}`,pct:0,id:next.id});
+  }
+
+  return dedup(suggs).slice(0,9);
+}
+
+// ── GROWTH: Healing > Hospital > Training > Build > March ─────
+function buildGrowthSuggestions(techs) {
+  const rich=enrich(techs); const suggs=[];
+  const training=rich.filter(t=>t.bonusType==='Training Speed');
+  const healing =rich.filter(t=>t.bonusType==='Healing Speed');
+  const hospital=rich.filter(t=>t.bonusType==='Hospital Capacity');
+  const build   =rich.filter(t=>t.bonusType==='Construction Spd');
+  const march   =rich.filter(t=>t.bonusType==='March Size');
+  const special =rich.filter(t=>t.bonusType==='Special');
+
+  // Command Tactics are single-level — grab them first, they're free wins
+  for (const t of special.filter(t=>!t.maxed).slice(0,1)) {
+    suggs.push({type:'s-troop',label:'🎖️ Command Tactics — 1 Level Only',name:t.name,
+      desc:`Costs just one research to unlock a special bonus. Easy win!`,pct:0,id:t.id});
+  }
+
+  const priorityGroups=[
+    {label:'💊 Healing Speed — Top Priority',    techs:healing,  reason:'Gets troops back into battle sooner — critical after every fight'},
+    {label:'🏥 Hospital Capacity — Top Priority', techs:hospital, reason:'More hospital beds = more troops saved after battle losses'},
+    {label:'⚡ Training Speed',                   techs:training, reason:'Rebuilds your army faster after losses'},
+    {label:'🏗️ Construction Speed',               techs:build,    reason:'Faster building upgrades unlock better troops and defences'},
+    {label:'🚶 March Size',                       techs:march,    reason:'Larger marches send more troops per rally or attack'},
+  ];
+  const avgs=priorityGroups.map(p=>avgPct(p.techs));
+  const maxAvg=Math.max(...avgs);
+
+  for (let i=0;i<priorityGroups.length;i++) {
+    const p=priorityGroups[i];
+    const gap=maxAvg-avgs[i];
+    const isBehind=gap>=0.08||(i<=1&&avgs[i]<0.85)||(i===2&&avgs[i]<0.7);
+    if (isBehind) {
+      for (const t of bestTargets(p.techs,2)) {
+        suggs.push({type:'s-balance',label:p.label,name:t.name,
+          desc:`${p.reason} — ${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType}`,pct:t.pct,id:t.id});
+      }
+      break;
+    }
+  }
+
+  for (const t of rich.filter(t=>!t.maxed&&t.pct>=0.65&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,2)) {
+    suggs.push({type:'s-finish',label:'🏁 Almost Done',name:t.name,
+      desc:`${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType} · ${t.rem} level${t.rem>1?'s':''} to go`,pct:t.pct,id:t.id});
+  }
+  for (const {prev,next} of getUnlockables(rich).slice(0,2)) {
+    suggs.push({type:'s-unlock',label:'🔓 Ready to Unlock',name:next.name,
+      desc:`${prev.name} maxed! Next: ${next.bonus} ${next.bonusType}`,pct:0,id:next.id});
+  }
+  return dedup(suggs).slice(0,9);
+}
+
+// ── ECONOMY: gathering > production, balance all resources ────
+function buildEconomySuggestions(techs) {
+  const rich=enrich(techs); const suggs=[];
+  const resources=['Food','Wood','Stone','Iron'];
+  const prodMap={Food:'Food Production',Wood:'Wood Production',Stone:'Stone Production',Iron:'Iron Production'};
+  const gathMap={Food:'Food Gathering',Wood:'Wood Gathering',Stone:'Stone Gathering',Iron:'Iron Gathering'};
+  const gathGroups=resources.map(r=>({name:r,techs:rich.filter(t=>t.bonusType===gathMap[r])}));
+  const prodGroups=resources.map(r=>({name:r,techs:rich.filter(t=>t.bonusType===prodMap[r])}));
+  gathGroups.forEach(g=>g.avg=avgPct(g.techs));
+  prodGroups.forEach(g=>g.avg=avgPct(g.techs));
+  const maxGath=Math.max(...gathGroups.map(g=>g.avg));
+  const maxProd=Math.max(...prodGroups.map(g=>g.avg));
+
+  // Gathering first (higher bonuses, more impactful)
+  for (const g of [...gathGroups].sort((a,b)=>a.avg-b.avg)) {
+    if (!g.techs.length) continue;
+    if (maxGath-g.avg>=0.05||g.avg<0.85) {
+      for (const t of bestTargets(g.techs,2)) {
+        suggs.push({type:'s-balance',label:`⛏️ ${g.name} Gathering — Highest Impact`,name:t.name,
+          desc:`Gathering gives the biggest resource gains. ${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType}`,pct:t.pct,id:t.id});
+      }
+      break;
+    }
+  }
+
+  // Then production
+  for (const p of [...prodGroups].sort((a,b)=>a.avg-b.avg)) {
+    if (!p.techs.length) continue;
+    if (maxProd-p.avg>=0.05||p.avg<0.8) {
+      for (const t of bestTargets(p.techs,1)) {
+        suggs.push({type:'s-going',label:`📦 ${p.name} Production`,name:t.name,
+          desc:`Boosts passive income even offline. ${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType}`,pct:t.pct,id:t.id});
+      }
+      break;
+    }
+  }
+
+  for (const t of rich.filter(t=>!t.maxed&&t.pct>=0.65&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,3)) {
+    suggs.push({type:'s-finish',label:'🏁 Almost Done',name:t.name,
+      desc:`${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType} · ${t.rem} level${t.rem>1?'s':''} to go`,pct:t.pct,id:t.id});
+  }
+  for (const {prev,next} of getUnlockables(rich).slice(0,2)) {
+    suggs.push({type:'s-unlock',label:'🔓 Ready to Unlock',name:next.name,
+      desc:`${prev.name} maxed! Next: ${next.bonus} ${next.bonusType}`,pct:0,id:next.id});
+  }
+  return dedup(suggs).slice(0,9);
+}
+
+function buildSuggestions(techs, category) {
+  if (category==='battle') return buildBattleSuggestions(techs);
+  if (category==='growth') return buildGrowthSuggestions(techs);
+  return buildEconomySuggestions(techs);
+}
+
+// ─────────────────────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────────────────────
+function render() {
+  renderHeader();
+  renderSuggestions();
+  renderContent();
+  renderBadges();
+}
+
+function catTechs(cat) {
+  return cat==="battle" ? battleTechs : cat==="growth" ? growthTechs : economyTechs;
+}
+
+function renderHeader() {
+  const total   = allTechs.length;
+  const maxed   = allTechs.filter(t=>get(t.id)===t.levels).length;
+  const inProg  = allTechs.filter(t=>get(t.id)>0 && get(t.id)<t.levels).length;
+  document.getElementById("headerStats").innerHTML = `
+    <div class="stat-pill total"><strong>${total}</strong> Total</div>
+    <div class="stat-pill maxed"><strong>${maxed}</strong> Maxed</div>
+    <div class="stat-pill prog"><strong>${inProg}</strong> In Progress</div>
+    <div class="stat-pill"><strong>${total-maxed-inProg}</strong> Not Started</div>
+  `;
+}
+
+function renderBadges() {
+  for (const cat of ["battle","growth","economy"]) {
+    const techs = catTechs(cat);
+    const maxed = techs.filter(t=>get(t.id)===t.levels).length;
+    const badge = document.getElementById(`badge-${cat}`);
+    if (badge) { badge.textContent=`${maxed}/${techs.length}`; badge.style.display=maxed>0?"":"none"; }
+  }
+}
+
+function renderSuggestions() {
+  const techs = catTechs(currentTab);
+  const suggs = buildSuggestions(techs, currentTab);
+  const catLabel = {battle:"⚔️ Battle", growth:"🌱 Growth", economy:"💰 Economy"}[currentTab];
+  document.getElementById("suggCount").textContent = `${suggs.length} for ${catLabel}`;
+
+  const chevron = document.getElementById("suggChevron");
+  const body    = document.getElementById("suggBody");
+  const bars    = document.getElementById("balanceBars");
+  chevron.className = "suggestions-chevron"+(suggOpen?" open":"");
+
+  // Render balance bar (always visible, even when suggestions collapsed)
+  bars.innerHTML = renderBalanceBars();
+
+  if (!suggOpen) { body.innerHTML=""; return; }
+
+  if (!suggs.length) {
+    body.innerHTML=`<div class="suggestions-empty">🎉 Looking great on the ${catLabel} tree! Switch tabs to check other categories.</div>`;
+    return;
+  }
+  body.innerHTML = `<div class="suggestions-grid">`+suggs.map(s=>`
+    <div class="suggestion-card ${s.type}" onclick="jumpTo('${s.id}')">
+      <div class="s-label">${s.label}</div>
+      <div class="s-name">${s.name}</div>
+      <div class="s-desc">${s.desc}</div>
+      ${s.pct>0?`<div class="s-bar"><div class="s-bar-fill" style="width:${s.pct*100}%"></div></div>`:""}
+    </div>`).join("")+`</div>`;
+}
+
+function renderBalanceBars() {
+  const rich = enrich(catTechs(currentTab));
+
+  if (currentTab==='battle') {
+    const atkT=rich.filter(t=>t.bonusType.includes('ATK'));
+    const defT=rich.filter(t=>t.bonusType.includes('DEF'));
+    const hpT =rich.filter(t=>t.bonusType==='Troop HP');
+    const capT=rich.filter(t=>t.bonusType==='Troop Capacity');
+    const groups=[
+      {icon:'⚔️',label:'Attack',  avg:avgPct(atkT)},
+      {icon:'🛡️',label:'Defence', avg:avgPct(defT)},
+      {icon:'❤️',label:'Health',  avg:avgPct(hpT)},
+      {icon:'🪖',label:'Capacity',avg:avgPct(capT)},
+    ];
+    const maxA=Math.max(...groups.map(g=>g.avg));
+    return `<div class="balance-bars">`+groups.map(g=>{
+      const cls=g.avg<maxA-0.04?'lagging':g.avg===maxA?'leader':'';
+      return `<div class="balance-item ${cls}">
+        <div class="balance-row"><span class="balance-name">${g.icon} ${g.label}</span><span class="balance-pct">${Math.round(g.avg*100)}%</span></div>
+        <div class="balance-bar"><div class="balance-bar-fill" style="width:${g.avg*100}%"></div></div>
+        ${cls==='lagging'?`<div class="balance-lagging-note">▲ Needs attention</div>`:''}
+      </div>`;
+    }).join('')+`</div>`;
+  }
+
+  if (currentTab==='growth') {
+    const groups=[
+      {icon:'💊',label:'Healing',  avg:avgPct(rich.filter(t=>t.bonusType==='Healing Speed'))},
+      {icon:'🏥',label:'Hospital', avg:avgPct(rich.filter(t=>t.bonusType==='Hospital Capacity'))},
+      {icon:'⚡',label:'Training', avg:avgPct(rich.filter(t=>t.bonusType==='Training Speed'))},
+      {icon:'🏗️',label:'Build',    avg:avgPct(rich.filter(t=>t.bonusType==='Construction Spd'))},
+      {icon:'🚶',label:'March',    avg:avgPct(rich.filter(t=>t.bonusType==='March Size'))},
+    ];
+    const maxA=Math.max(...groups.map(g=>g.avg));
+    return `<div class="balance-bars">`+groups.map(g=>{
+      const cls=g.avg<maxA-0.08?'lagging':g.avg===maxA?'leader':'';
+      return `<div class="balance-item ${cls}">
+        <div class="balance-row"><span class="balance-name">${g.icon} ${g.label}</span><span class="balance-pct">${Math.round(g.avg*100)}%</span></div>
+        <div class="balance-bar"><div class="balance-bar-fill" style="width:${g.avg*100}%"></div></div>
+        ${cls==='lagging'?`<div class="balance-lagging-note">▲ Needs attention</div>`:''}
+      </div>`;
+    }).join('')+`</div>`;
+  }
+
+  if (currentTab==='economy') {
+    const resources=['Food','Wood','Stone','Iron'];
+    const prodMap={Food:'Food Production',Wood:'Wood Production',Stone:'Stone Production',Iron:'Iron Production'};
+    const gathMap={Food:'Food Gathering',Wood:'Wood Gathering',Stone:'Stone Gathering',Iron:'Iron Gathering'};
+    const icons={Food:'🍞',Wood:'🪵',Stone:'🪨',Iron:'⚙️'};
+    return `<div class="balance-bars">`+resources.map(r=>{
+      const pA=avgPct(rich.filter(t=>t.bonusType===prodMap[r]));
+      const gA=avgPct(rich.filter(t=>t.bonusType===gathMap[r]));
+      const maxA=Math.max(pA,gA);
+      return `<div class="balance-item" style="min-width:140px">
+        <div class="balance-row"><span class="balance-name">${icons[r]} ${r}</span></div>
+        <div style="font-size:10px;color:var(--text-muted);margin-bottom:2px">Prod ${Math.round(pA*100)}%</div>
+        <div class="balance-bar" style="margin-bottom:4px"><div class="balance-bar-fill" style="width:${pA*100}%;background:var(--accent)"></div></div>
+        <div style="font-size:10px;color:var(--text-muted);margin-bottom:2px">Gath ${Math.round(gA*100)}%</div>
+        <div class="balance-bar"><div class="balance-bar-fill" style="width:${gA*100}%;background:var(--success)"></div></div>
+      </div>`;
+    }).join('')+`</div>`;
+  }
+
+  return '';
+}
+
+function renderContent() {
+  const area = document.getElementById("content");
+  const techs = catTechs(currentTab);
+  const tiers = [...new Set(techs.map(t=>t.tier))].sort((a,b)=>a-b);
+  let html = "";
+  for (const tier of tiers) {
+    const tt = techs.filter(t=>t.tier===tier);
+    const totalLvls = tt.reduce((s,t)=>s+t.levels,0);
+    const doneLvls  = tt.reduce((s,t)=>s+get(t.id),0);
+    const pct = totalLvls ? doneLvls/totalLvls : 0;
+    const tierName = currentTab==="battle" ? `Tier ${TIER_ROMAN[tier]}` : `Tier ${TIER_ROMAN[tier]||tier}`;
+    html += `
+      <div class="tier-section">
+        <div class="tier-header">
+          <div class="tier-label">${tierName}</div>
+          <div class="tier-bar"><div class="tier-bar-fill" style="width:${pct*100}%"></div></div>
+          <div class="tier-stat">${doneLvls}/${totalLvls} lvls</div>
+        </div>
+        <div class="tech-grid">${tt.map(t=>techCard(t)).join("")}</div>
+      </div>`;
+  }
+  area.innerHTML = html;
+}
+
+function techCard(tech) {
+  const cur = get(tech.id);
+  const isMaxed   = cur===tech.levels;
+  const isStarted = cur>0;
+  const pct = cur/tech.levels;
+  const sc = isMaxed?"is-maxed":isStarted?"is-progress":"";
+  const dots = Array.from({length:tech.levels},(_,i)=>`
+    <div class="tc-dot ${i<cur?"filled":""}" onclick="dotClick(event,'${tech.id}',${i+1})" title="Set to level ${i+1}">
+      ${i<cur?"✓":""}
+    </div>`).join("");
+  return `
+    <div class="tech-card ${sc}" id="tech-${tech.id}" onclick="cardClick('${tech.id}')">
+      <div class="tc-actions">
+        ${cur>0?`<div class="tc-btn reset" onclick="event.stopPropagation();set('${tech.id}',0)" title="Reset">↺</div>`:""}
+        ${cur>0?`<div class="tc-btn" onclick="event.stopPropagation();set('${tech.id}',${cur-1})" title="Remove">−</div>`:""}
+        ${!isMaxed?`<div class="tc-btn" onclick="event.stopPropagation();set('${tech.id}',${cur+1})" title="Add">+</div>`:""}
+      </div>
+      <div class="tc-name">${tech.name}</div>
+      <div class="tc-bonus">${tech.bonus!=="—"?`${tech.bonus} ${tech.bonusType}`:"<span style='color:var(--text-dim)'>—</span>"}</div>
+      <div class="tc-dots">${dots}</div>
+      <div class="tc-row">
+        <div class="tc-bar"><div class="tc-bar-fill" style="width:${pct*100}%"></div></div>
+        <div class="tc-text ${isMaxed?"maxed":""}">${cur}/${tech.levels}${isMaxed?" ✓":""}</div>
+      </div>
+    </div>`;
+}
+
+// ─────────────────────────────────────────────────────────────
+// INTERACTIONS
+// ─────────────────────────────────────────────────────────────
+function cardClick(id) {
+  const t = allTechs.find(x=>x.id===id);
+  if (t && get(id)<t.levels) set(id, get(id)+1);
+}
+function dotClick(ev, id, level) {
+  ev.stopPropagation();
+  set(id, get(id)===level ? level-1 : level);
+}
+function jumpTo(id) {
+  const t = allTechs.find(x=>x.id===id);
+  if (t && t.category!==currentTab) switchTab(t.category);
+  setTimeout(()=>{
+    const el = document.getElementById(`tech-${id}`);
+    if (el) { el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.add("highlight-flash"); setTimeout(()=>el.classList.remove("highlight-flash"),2000); }
+  }, 80);
+}
+function switchTab(tab) {
+  currentTab = tab;
+  ["battle","growth","economy"].forEach(t=>{
+    document.getElementById(`tab-${t}`).classList.toggle("active",t===tab);
+  });
+  render();
+}
+function toggleSuggestions() { suggOpen=!suggOpen; renderSuggestions(); }
+
+// ─────────────────────────────────────────────────────────────
+// SAVE / EXPORT / IMPORT
+// ─────────────────────────────────────────────────────────────
+function doExport() {
+  document.getElementById("exportText").value = btoa(JSON.stringify(progress));
+  document.getElementById("exportModal").classList.remove("hidden");
+}
+function copyCode() {
+  navigator.clipboard.writeText(document.getElementById("exportText").value)
+    .then(()=>{ toast("📋 Copied!"); closeModal("exportModal"); })
+    .catch(()=> toast("Select the code and copy manually."));
+}
+function showImport() {
+  document.getElementById("importText").value = "";
+  document.getElementById("importModal").classList.remove("hidden");
+}
+function doImport() {
+  try {
+    progress = JSON.parse(atob(document.getElementById("importText").value.trim()));
+    save(); closeModal("importModal"); render(); toast("✅ Progress imported!");
+  } catch(e) { toast("❌ Invalid code — check and try again."); }
+}
+function showReset() { document.getElementById("resetModal").classList.remove("hidden"); }
+function doReset() { progress={}; save(); closeModal("resetModal"); render(); toast("Progress has been reset."); }
+function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+function toast(msg) {
+  const el = document.createElement("div"); el.className="toast"; el.textContent=msg;
+  document.body.appendChild(el);
+  setTimeout(()=>{ el.style.opacity="0"; el.style.transition="opacity .3s"; setTimeout(()=>el.remove(),300); },2500);
+}
+
+// INIT
+load(); render();
+</script>
+</body>
+</html>
