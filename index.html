@@ -133,6 +133,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .tech-card.is-maxed:hover { border-color: var(--success); }
 .tech-card.is-progress { border-color: rgba(210,153,34,.35); }
 .tech-card.is-progress:hover { border-color: var(--warning); }
+.tech-card.is-locked { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.4); }
+.tech-card.is-locked:hover { border-color: var(--border); background: var(--card); transform: none; }
+.tc-lock { font-size: 11px; color: var(--text-dim); float: right; margin-top: -2px; }
 .tc-name { font-size: 12px; font-weight: 600; margin-bottom: 3px; line-height: 1.3; padding-right: 28px; }
 .tc-bonus { font-size: 11px; color: var(--gold); margin-bottom: 9px; font-weight: 500; min-height: 16px; }
 .tc-dots { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -501,13 +504,21 @@ function dedup(suggs) {
   const seen=new Set(); return suggs.filter(s=>{if(seen.has(s.id))return false;seen.add(s.id);return true;});
 }
 
+// A tech is unlocked only if its previous tier in the same line is fully maxed (or it's tier 1)
+function isUnlocked(tech, allRich) {
+  if (tech.tier===1) return true;
+  const prev=allRich.find(t=>t.lineSlug===tech.lineSlug&&t.tier===tech.tier-1);
+  return !prev||prev.maxed;
+}
+
 // ── BATTLE: balance ATK / DEF / HP, prioritise troop capacity ─
 function buildBattleSuggestions(techs) {
   const rich=enrich(techs); const suggs=[];
-  const atkT=rich.filter(t=>t.bonusType.includes('ATK'));
-  const defT=rich.filter(t=>t.bonusType.includes('DEF'));
-  const hpT =rich.filter(t=>t.bonusType==='Troop HP');
-  const capT=rich.filter(t=>t.bonusType==='Troop Capacity');
+  const unlocked=rich.filter(t=>isUnlocked(t,rich));
+  const atkT=unlocked.filter(t=>t.bonusType.includes('ATK'));
+  const defT=unlocked.filter(t=>t.bonusType.includes('DEF'));
+  const hpT =unlocked.filter(t=>t.bonusType==='Troop HP');
+  const capT=unlocked.filter(t=>t.bonusType==='Troop Capacity');
   const atkAvg=avgPct(atkT), defAvg=avgPct(defT), hpAvg=avgPct(hpT);
   const maxAvg=Math.max(atkAvg,defAvg,hpAvg);
 
@@ -539,15 +550,15 @@ function buildBattleSuggestions(techs) {
   }
 
   // 3. Quick wins — almost done anywhere
-  for (const t of rich.filter(t=>!t.maxed&&t.pct>=0.75&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,2)) {
+  for (const t of unlocked.filter(t=>!t.maxed&&t.pct>=0.75&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,2)) {
     suggs.push({type:'s-finish',label:'🏁 Almost Done — Quick Win',name:t.name,
       desc:`${t.cur}/${t.levels} levels · ${t.bonus} ${t.bonusType} · Only ${t.rem} level${t.rem>1?'s':''} to go!`,
       pct:t.pct,id:t.id});
   }
 
   // 4. Tier completion — flag tiers that are nearly finished
-  for (const tier of [...new Set(rich.map(t=>t.tier))].sort((a,b)=>a-b)) {
-    const tt=rich.filter(t=>t.tier===tier);
+  for (const tier of [...new Set(unlocked.map(t=>t.tier))].sort((a,b)=>a-b)) {
+    const tt=unlocked.filter(t=>t.tier===tier);
     const notMaxed=tt.filter(t=>!t.maxed);
     if (tt.some(t=>t.maxed)&&notMaxed.length>=1&&notMaxed.length<=3) {
       for (const t of bestTargets(notMaxed,1)) {
@@ -571,12 +582,13 @@ function buildBattleSuggestions(techs) {
 // ── GROWTH: Healing > Hospital > Training > Build > March ─────
 function buildGrowthSuggestions(techs) {
   const rich=enrich(techs); const suggs=[];
-  const training=rich.filter(t=>t.bonusType==='Training Speed');
-  const healing =rich.filter(t=>t.bonusType==='Healing Speed');
-  const hospital=rich.filter(t=>t.bonusType==='Hospital Capacity');
-  const build   =rich.filter(t=>t.bonusType==='Construction Spd');
-  const march   =rich.filter(t=>t.bonusType==='March Size');
-  const special =rich.filter(t=>t.bonusType==='Special');
+  const unlocked=rich.filter(t=>isUnlocked(t,rich));
+  const training=unlocked.filter(t=>t.bonusType==='Training Speed');
+  const healing =unlocked.filter(t=>t.bonusType==='Healing Speed');
+  const hospital=unlocked.filter(t=>t.bonusType==='Hospital Capacity');
+  const build   =unlocked.filter(t=>t.bonusType==='Construction Spd');
+  const march   =unlocked.filter(t=>t.bonusType==='March Size');
+  const special =unlocked.filter(t=>t.bonusType==='Special');
 
   // Command Tactics are single-level — grab them first, they're free wins
   for (const t of special.filter(t=>!t.maxed).slice(0,1)) {
@@ -607,7 +619,7 @@ function buildGrowthSuggestions(techs) {
     }
   }
 
-  for (const t of rich.filter(t=>!t.maxed&&t.pct>=0.65&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,2)) {
+  for (const t of unlocked.filter(t=>!t.maxed&&t.pct>=0.65&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,2)) {
     suggs.push({type:'s-finish',label:'🏁 Almost Done',name:t.name,
       desc:`${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType} · ${t.rem} level${t.rem>1?'s':''} to go`,pct:t.pct,id:t.id});
   }
@@ -621,11 +633,12 @@ function buildGrowthSuggestions(techs) {
 // ── ECONOMY: gathering > production, balance all resources ────
 function buildEconomySuggestions(techs) {
   const rich=enrich(techs); const suggs=[];
+  const unlocked=rich.filter(t=>isUnlocked(t,rich));
   const resources=['Food','Wood','Stone','Iron'];
   const prodMap={Food:'Food Production',Wood:'Wood Production',Stone:'Stone Production',Iron:'Iron Production'};
   const gathMap={Food:'Food Gathering',Wood:'Wood Gathering',Stone:'Stone Gathering',Iron:'Iron Gathering'};
-  const gathGroups=resources.map(r=>({name:r,techs:rich.filter(t=>t.bonusType===gathMap[r])}));
-  const prodGroups=resources.map(r=>({name:r,techs:rich.filter(t=>t.bonusType===prodMap[r])}));
+  const gathGroups=resources.map(r=>({name:r,techs:unlocked.filter(t=>t.bonusType===gathMap[r])}));
+  const prodGroups=resources.map(r=>({name:r,techs:unlocked.filter(t=>t.bonusType===prodMap[r])}));
   gathGroups.forEach(g=>g.avg=avgPct(g.techs));
   prodGroups.forEach(g=>g.avg=avgPct(g.techs));
   const maxGath=Math.max(...gathGroups.map(g=>g.avg));
@@ -655,7 +668,7 @@ function buildEconomySuggestions(techs) {
     }
   }
 
-  for (const t of rich.filter(t=>!t.maxed&&t.pct>=0.65&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,3)) {
+  for (const t of unlocked.filter(t=>!t.maxed&&t.pct>=0.65&&t.started).sort((a,b)=>b.pct-a.pct).slice(0,3)) {
     suggs.push({type:'s-finish',label:'🏁 Almost Done',name:t.name,
       desc:`${t.cur}/${t.levels} · ${t.bonus} ${t.bonusType} · ${t.rem} level${t.rem>1?'s':''} to go`,pct:t.pct,id:t.id});
   }
@@ -826,29 +839,36 @@ function renderContent() {
   area.innerHTML = html;
 }
 
+function isTechUnlocked(tech) {
+  if (tech.tier===1) return true;
+  const prev=allTechs.find(t=>t.lineSlug===tech.lineSlug&&t.tier===tech.tier-1);
+  return !prev||get(prev.id)===prev.levels;
+}
+
 function techCard(tech) {
   const cur = get(tech.id);
   const isMaxed   = cur===tech.levels;
   const isStarted = cur>0;
+  const locked    = !isTechUnlocked(tech);
   const pct = cur/tech.levels;
-  const sc = isMaxed?"is-maxed":isStarted?"is-progress":"";
+  const sc = locked?"is-locked":isMaxed?"is-maxed":isStarted?"is-progress":"";
   const dots = Array.from({length:tech.levels},(_,i)=>`
-    <div class="tc-dot ${i<cur?"filled":""}" onclick="dotClick(event,'${tech.id}',${i+1})" title="Set to level ${i+1}">
+    <div class="tc-dot ${i<cur?"filled":""}" ${locked?"":"onclick=\"dotClick(event,'"+tech.id+"',${i+1})\""} title="${locked?"Locked — complete the previous tier first":"Set to level "+(i+1)}">
       ${i<cur?"✓":""}
     </div>`).join("");
   return `
-    <div class="tech-card ${sc}" id="tech-${tech.id}" onclick="cardClick('${tech.id}')">
-      <div class="tc-actions">
+    <div class="tech-card ${sc}" id="tech-${tech.id}" ${locked?"":"onclick=\"cardClick('"+tech.id+"')\""} title="${locked?"🔒 Locked — max the previous tier of this line first":""}">
+      ${locked?"":`<div class="tc-actions">
         ${cur>0?`<div class="tc-btn reset" onclick="event.stopPropagation();set('${tech.id}',0)" title="Reset">↺</div>`:""}
         ${cur>0?`<div class="tc-btn" onclick="event.stopPropagation();set('${tech.id}',${cur-1})" title="Remove">−</div>`:""}
         ${!isMaxed?`<div class="tc-btn" onclick="event.stopPropagation();set('${tech.id}',${cur+1})" title="Add">+</div>`:""}
-      </div>
-      <div class="tc-name">${tech.name}</div>
+      </div>`}
+      <div class="tc-name">${tech.name}${locked?` <span class="tc-lock">🔒</span>`:""}</div>
       <div class="tc-bonus">${tech.bonus!=="—"?`${tech.bonus} ${tech.bonusType}`:"<span style='color:var(--text-dim)'>—</span>"}</div>
       <div class="tc-dots">${dots}</div>
       <div class="tc-row">
         <div class="tc-bar"><div class="tc-bar-fill" style="width:${pct*100}%"></div></div>
-        <div class="tc-text ${isMaxed?"maxed":""}">${cur}/${tech.levels}${isMaxed?" ✓":""}</div>
+        <div class="tc-text ${isMaxed?"maxed":""}">${locked?"Locked":cur+"/"+tech.levels+(isMaxed?" ✓":"")}</div>
       </div>
     </div>`;
 }
